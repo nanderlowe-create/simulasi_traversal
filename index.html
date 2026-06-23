@@ -1,0 +1,411 @@
+
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualisator Expression Tree Traversal</title>
+    
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { margin: 0; color: var(--primary); font-size: 24px; }
+        p { margin: 5px 0 0 0; color: #64748b; font-size: 14px; }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 1100px;
+            height: 550px;
+        }
+
+        .panel-control {
+            flex: 1;
+            background: var(--surface);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel-visual {
+            flex: 2;
+            background: var(--surface);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            border: 1px solid #e2e8f0;
+            position: relative;
+        }
+
+        #network-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label { font-weight: 600; font-size: 14px; }
+        input {
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; grid-column: span 2; }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-outline { background-color: #f1f5f9; color: var(--text); border: 1px solid #cbd5e1; }
+        .btn-outline:hover { background-color: #e2e8f0; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .output-box {
+            flex-grow: 1;
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 16px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(255,255,255,0.9);
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            display: flex;
+            gap: 10px;
+            border: 1px solid #e2e8f0;
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Expression Tree Traversal Visualizer</h1>
+        <p>Mata Kuliah Struktur Data - Informatika Semester 2</p>
+    </header>
+
+    <div class="container">
+        <div class="panel-control">
+            <div class="input-group">
+                <label for="expression">Input Ekspresi Matematika (Huruf):</label>
+                <input type="text" id="expression" value="A*B+C^D" placeholder="Contoh: A*B+C atau (A+B)*C">
+            </div>
+            
+            <button class="btn-primary" onclick="prosesEkspresi()">1. Buat Pohon (Tree)</button>
+            
+            <hr style="width:100%; border:0; border-top:1px solid #e2e8f0; margin:5px 0;">
+            
+            <label>2. Pilih Jalur Penelusuran (Traversal):</label>
+            <div class="btn-group">
+                <button class="btn-outline" id="btn-pre" onclick="mulaiTraversal('pre')" disabled>Pre-Order</button>
+                <button class="btn-outline" id="id-in" onclick="mulaiTraversal('in')" disabled>In-Order</button>
+                <button class="btn-outline" id="btn-post" onclick="mulaiTraversal('post')" disabled>Post-Order</button>
+                <button class="btn-outline" onclick="resetWarnaTree()">Reset Warna</button>
+            </div>
+
+            <label>Output Log / Hasil:</label>
+            <div class="output-box" id="output-log">Klik "Buat Pohon" terlebih dahulu...</div>
+        </div>
+
+        <div class="panel-visual">
+            <div id="network-container"></div>
+            <div class="legend">
+                <div class="legend-item"><div class="dot" style="background:#93c5fd; border-radius:0px;"></div> Huruf (Kotak)</div>
+                <div class="legend-item"><div class="dot" style="background:#93c5fd; border-radius:50%;"></div> Operator (Bulat)</div>
+                <div class="legend-item"><div class="dot" style="background:#facc15;"></div> Aktif</div>
+                <div class="legend-item"><div class="dot" style="background:#4ade80;"></div> Selesai</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGIKA UTAMA STRUKTUR DATA (EXPRESSION TREE) ---
+        class TreeNode {
+            constructor(value) {
+                this.value = value;
+                this.id = Math.random().toString(36).substr(2, 9); 
+                this.left = null;
+                this.right = null;
+            }
+        }
+
+        let rootNode = null;
+        let network = null;
+        let nodesArray = [];
+        let edgesArray = [];
+
+        // Fungsi mengecek apakah token adalah variabel huruf (A-Z atau a-z)
+        function isVariable(token) {
+            return /^[A-Za-z]$/.test(token);
+        }
+
+        // Fungsi mengubah infix menjadi Postfix (Mendukung variabel huruf dan operator +, -, *, /, ^)
+        function infixToPostfix(exp) {
+            let precedence = {'+': 1, '-': 1, '*': 2, '/': 2, '^': 3}; 
+            let output = [];
+            let stack = [];
+            
+            // Regex diperbarui agar menangkap single karakter huruf [A-Za-z] atau operator matematika
+            let tokens = exp.replace(/\s+/g, '').match(/[A-Za-z]|\+|\-|\*|\/|\^|\(|\)/g) || [];
+
+            tokens.forEach(token => {
+                if (isVariable(token)) {
+                    output.push(token); // Jika berupa huruf, langsung masukkan ke output
+                } else if (token === '(') {
+                    stack.push(token);
+                } else if (token === ')') {
+                    while (stack.length && stack[stack.length - 1] !== '(') {
+                        output.push(stack.pop());
+                    }
+                    stack.pop();
+                } else {
+                    while (stack.length && precedence[stack[stack.length - 1]] >= precedence[token]) {
+                        output.push(stack.pop());
+                    }
+                    stack.push(token);
+                }
+            });
+            while (stack.length) output.push(stack.pop());
+            return output;
+        }
+
+        // Fungsi membangun objek pohon dari rumus Postfix
+        function buildExpressionTree(postfixTokens) {
+            let stack = [];
+            postfixTokens.forEach(token => {
+                let node = new TreeNode(token);
+                if (!isVariable(token)) { // Jika merupakan operator, tarik dua elemen teratas stack sebagai anak
+                    node.right = stack.pop();
+                    node.left = stack.pop();
+                }
+                stack.push(node);
+            });
+            return stack.pop();
+        }
+
+        // Membongkar objek pohon rekursif menjadi komponen visual Vis.js
+        function parseTreeData(node, nodes, edges) {
+            if (!node) return;
+
+            // REVISI ATURAN GEOMETRI: Kotak untuk Huruf/Variabel, Bulat untuk Operator
+            let bentukNode = isVariable(node.value) ? 'box' : 'circle';
+
+            nodes.push({ 
+                id: node.id, 
+                label: node.value, 
+                shape: bentukNode,
+                color: { background: '#93c5fd', border: '#2563eb' }, 
+                font: { size: 18, color: '#1e293b', face: 'monospace' },
+                margin: 12
+            });
+            
+            if (node.left) {
+                edges.push({ from: node.id, to: node.left.id, arrows: 'to' });
+                parseTreeData(node.left, nodes, edges);
+            }
+            if (node.right) {
+                edges.push({ from: node.id, to: node.right.id, arrows: 'to' });
+                parseTreeData(node.right, nodes, edges);
+            }
+        }
+
+        // Mengatur grafik dan tombol di halaman web
+        function prosesEkspresi() {
+            let inputExp = document.getElementById('expression').value;
+            if(!inputExp) return alert("Input tidak boleh kosong!");
+
+            let postfix = infixToPostfix(inputExp);
+            if(postfix.length === 0) return alert("Ekspresi tidak valid! Gunakan format huruf tunggal dan operator (misal: A*B+C)");
+
+            rootNode = buildExpressionTree(postfix);
+
+            nodesArray = [];
+            edgesArray = [];
+            parseTreeData(rootNode, nodesArray, edgesArray);
+
+            let container = document.getElementById('network-container');
+            let data = { nodes: new vis.DataSet(nodesArray), edges: new vis.DataSet(edgesArray) };
+            let options = {
+                layout: { hierarchical: { direction: 'UD', sortMethod: 'directed', nodeSpacing: 100, levelSeparation: 80 } },
+                physics: false,
+                interaction: { dragNodes: false, zoomView: true, dragView: true }
+            };
+            network = new vis.Network(container, data, options);
+
+            document.getElementById('btn-pre').disabled = false;
+            document.getElementById('id-in').disabled = false;
+            document.getElementById('btn-post').disabled = false;
+            document.getElementById('output-log').innerText = "Pohon berhasil dibuat! Silakan pilih jenis Traversal.";
+        }
+
+        const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function updateNodeColor(nodeId, colorBg) {
+            if(!network) return;
+            network.body.data.nodes.update({id: nodeId, color: { background: colorBg }});
+            await delay(800); 
+        }
+
+        function resetWarnaTree() {
+            if(!network) return;
+            nodesArray.forEach(n => {
+                network.body.data.nodes.update({id: n.id, color: { background: '#93c5fd' }});
+            });
+            document.getElementById('output-log').innerText = "Warna di-reset.";
+        }
+
+        async function mulaiTraversal(jenis) {
+            setButtonsDisabled(true);
+            resetWarnaTree();
+            let logBox = document.getElementById('output-log');
+            logBox.innerText = `Memulai ${jenis.toUpperCase()}-Order Traversal...\nHasil: `;
+
+            let hasil = [];
+            
+            if (jenis === 'pre') {
+                await preOrderAnimate(rootNode, hasil, logBox);
+            } else if (jenis === 'in') {
+                await inOrderAnimate(rootNode, hasil, logBox);
+            } else if (jenis === 'post') {
+                await postOrderAnimate(rootNode, hasil, logBox);
+            }
+
+            logBox.innerText += "\n\nPenelusuran Selesai!";
+            setButtonsDisabled(false);
+        }
+
+        function setButtonsDisabled(status) {
+            document.getElementById('btn-pre').disabled = status;
+            document.getElementById('id-in').disabled = status;
+            document.getElementById('btn-post').disabled = status;
+        }
+        // kelompok 1 TRAVERSAL 
+        // Ananda Raihan Kusnandar - 51250026 
+        // Muhammad Rafi Daffa Putra - 51520060
+        // Reza Setiawan - 51250107
+
+        // =========================================================================
+        //                              ALGORITMA TRAVERSAL 
+        // =========================================================================
+
+        /**
+         * 1. PRE-ORDER TRAVERSAL (Urutan Kerja: Root -> Left -> Right)
+         * Memproses simpul induk (Root/Operator) terlebih dahulu sebelum turun mengeksplorasi cabang huruf di bawahnya.
+         */
+        async function preOrderAnimate(node, hasil, logBox) {
+            // BASE CASE: Jika simpul kosong (nullptr), hentikan rekursi pada percabangan ini
+            if (!node) return;
+            
+            // [A. PROSES ROOT]
+            await updateNodeColor(node.id, '#facc15'); // Ubah warna jadi Kuning (tanda sedang diakses)
+            hasil.push(node.value);                   // Catat karakter huruf/operator ke dalam array hasil
+            logBox.innerText = `PRE-ORDER (Root, Left, Right)\nHasil: ${hasil.join(' ')}`;
+            await updateNodeColor(node.id, '#4ade80'); // Ubah warna jadi Hijau (tanda selesai dicetak)
+
+            // [B. REKURSIF KIRI] -> Masuk ke anak sebelah kiri secara mendalam
+            await preOrderAnimate(node.left, hasil, logBox);
+
+            // [C. REKURSIF KANAN] -> Setelah sisi kiri selesai, pindah ke anak sebelah kanan
+            await preOrderAnimate(node.right, hasil, logBox);
+        }
+
+        /**
+         * 2. IN-ORDER TRAVERSAL (Urutan Kerja: Left -> Root -> Right)
+         * Memprioritaskan penelusuran sub-tree kiri hingga mentok, baru memproses induk dan sub-tree kanan.
+         */
+        async function inOrderAnimate(node, hasil, logBox) {
+            // BASE CASE: Jika ujung cabang bernilai kosong/null, kembali ke fungsi pemanggil
+            if (!node) return;
+
+            // [A. REKURSIF KIRI] -> Abaikan cetak induk, langsung meluncur ke cabang kiri terdalam
+            await inOrderAnimate(node.left, hasil, logBox);
+
+            // [B. PROSES ROOT] -> Setelah anak kiri selesai/habis, baru node induk/operator diproses di sini
+            await updateNodeColor(node.id, '#facc15'); // Ubah warna jadi Kuning
+            hasil.push(node.value);
+            logBox.innerText = `IN-ORDER (Left, Root, Right)\nHasil: ${hasil.join(' ')}`;
+            await updateNodeColor(node.id, '#4ade80'); // Ubah warna jadi Hijau
+
+            // [C. REKURSIF KANAN] -> Langkah terakhir, kunjungi cabang sebelah kanan
+            await inOrderAnimate(node.right, hasil, logBox);
+        }
+
+        /**
+         * 3. POST-ORDER TRAVERSAL (Urutan Kerja: Left -> Right -> Root)
+         * Menjelajahi seluruh anak kiri dan kanan terlebih dahulu, simpul induk (Operator Utama) diproses paling akhir.
+         */
+        async function postOrderAnimate(node, hasil, logBox) {
+            // BASE CASE: Jika simpul bernilai null, hentikan penelusuran di jalur ini
+            if (!node) return;
+
+            // [A. REKURSIF KIRI] -> Tuntaskan penelusuran seluruh cabang anak sebelah kiri
+            await postOrderAnimate(node.left, hasil, logBox);
+
+            // [B. REKURSIF KANAN] -> Tuntaskan penelusuran seluruh cabang anak sebelah kanan
+            await postOrderAnimate(node.right, hasil, logBox);
+
+            // [C. PROSES ROOT] -> Setelah anak kiri DAN kanan selesai tuntas, barulah induknya diproses
+            await updateNodeColor(node.id, '#facc15'); // Ubah warna jadi Kuning
+            hasil.push(node.value);
+            logBox.innerText = `POST-ORDER (Left, Right, Root)\nHasil: ${hasil.join(' ')}`;
+            await updateNodeColor(node.id, '#4ade80'); // Ubah warna jadi Hijau
+        }
+    </script>
+</body>
+</html>
